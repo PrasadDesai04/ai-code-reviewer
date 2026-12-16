@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum GitProvider {
+  GITHUB
+  GITLAB
+  BITBUCKET
+}
+
+enum ReviewStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id             String          @id @default(uuid())
+  email          String          @unique
+  passwordHash   String
+  name           String?
+  role           UserRole        @default(USER)
+  repositories   Repository[]
+  reviewSessions ReviewSession[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@map("users")
+}
+
+model Repository {
+  id             String          @id @default(uuid())
+  name           String
+  owner          String
+  url            String
+  defaultBranch  String          @default("main")
+  provider       GitProvider     @default(GITHUB)
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewSessions ReviewSession[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([userId, url])
+  @@index([userId])
+  @@map("repositories")
+}
+
+model ReviewSession {
+  id           String       @id @default(uuid())
+  title        String
+  language     String?
+  code         String?      @db.Text
+  prUrl        String?
+  branch       String?
+  commitSha    String?
+  prNumber     Int?
+  status       ReviewStatus @default(PENDING)
+  summary      String?      @db.Text
+  findings     Json?
+  repositoryId String?
+  repository   Repository?  @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([repositoryId])
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@map("review_sessions")
+}
+
